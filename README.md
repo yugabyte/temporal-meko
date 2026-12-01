@@ -1,11 +1,13 @@
 # Temporal × Meko: an incident-response agent that survives crashes and learns
 
-A small, runnable example of an AI-style agent that handles production alerts
+A small, runnable example of an AI agent that handles production alerts
 (for example, *"checkout-api p99 latency above 2s"*).
 
-- **Temporal** makes sure the agent **finishes** every alert, even if it crashes halfway.
+- **An LLM** (OpenAI or Anthropic Claude) diagnoses the alert and proposes a fix.
+- **Temporal** makes sure the agent **finishes** every alert, even if it crashes
+  halfway, and never pays for the same LLM call twice.
 - **Meko** gives the agent a **memory**, so the second time the same problem
-  happens, it already knows what fixed it last time.
+  happens, the LLM sees what fixed it last time.
 - A **human approves** every fix before it is applied.
 
 > In short: **Meko remembers across alerts. Temporal remembers progress within
@@ -97,7 +99,7 @@ For each alert, the workflow runs these steps:
 flowchart TD
     A[Alert arrives] --> S0[0. Open a Meko conversation for this alert]
     S0 --> S1[1. Search Meko: seen this before? what fixed it?]
-    S1 --> S2[2. Pick a fix, marked 'seen before' if Meko found a match]
+    S1 --> S2[2. LLM diagnoses, using what Meko returned: NEW or SEEN BEFORE]
     S2 --> S3{3. Wait for a human<br/>approve / reject / 10 min timeout}
     S3 -- approved --> S4[4. Apply the fix - simulated]
     S3 -- rejected or timeout --> X[Stop, nothing applied]
@@ -109,11 +111,20 @@ flowchart TD
 |---|---|---|
 | 0 | `open_conversation` | Meko `conversation_create` |
 | 1 | `recall_context` | Meko `context_search` |
-| 2 | `diagnose` | Nothing yet: a **placeholder fix** (see [Limitations](#10-limitations-and-next-steps)) |
+| 2 | `diagnose` | The **LLM** (`llm.py`): OpenAI or Anthropic, whichever key is set |
 | 3 | (inside the workflow) | Waits for a Temporal **signal**, with a durable **timer** |
 | 4 | `apply_fix` | Nothing: **simulated**, never changes a real system |
 | 5 | `save_conversation` | Meko `conversation_add_message` |
 | 6 | `save_lesson` | Meko `memory_add` |
+
+Step 2 gives the LLM the alert plus everything step 1 recalled, and asks for one
+line:
+
+- `NEW: <cause>; <fix>` when no past incident matches, or
+- `SEEN BEFORE: <cause>; <fix>` when one does.
+
+Step 6 saves a lesson only for a `NEW` answer, so a repeat problem doesn't pile
+up duplicate lessons.
 
 ## 5. Repository layout
 
@@ -127,6 +138,7 @@ flowchart TD
 │   └── start.py            #   the starter
 ├── incident.py             # The incident WORKFLOW (steps in order, approval wait)
 ├── activities.py           # The ACTIVITIES (the steps that do real work, incl. Meko calls)
+├── llm.py                  # Step 2's LLM call: OpenAI or Anthropic, picked by which key is set
 ├── incident_worker.py      # Worker for the incident workflow
 ├── start_incident.py       # Raise an alert:        python start_incident.py INC-1
 ├── approve.py              # Talk to a running one: python approve.py INC-1 status|approve|reject
@@ -137,7 +149,11 @@ flowchart TD
 
 ## 6. Setup
 
-You need: macOS or Linux, Python 3.10+, and a Meko account.
+You need:
+
+- macOS or Linux, and Python 3.10+
+- a **Meko** account (memory)
+- an **LLM API key**: **OpenAI** or **Anthropic** (diagnosis)
 
 ### 6.1 Install and start Temporal (local dev server)
 
@@ -187,6 +203,22 @@ Run `source .venv/bin/activate` in **every** new terminal tab you use below.
    export MEKO_DATAPACK_ID=<datapack_id>
    ```
 
+### 6.4 Set an LLM key
+
+Step 2 calls an LLM. Set **one** of these in the worker's terminal tab:
+
+```bash
+export OPENAI_API_KEY=<your key>       # OpenAI    (model: gpt-4o-mini; override with OPENAI_MODEL)
+# or
+export ANTHROPIC_API_KEY=<your key>    # Anthropic (model: claude-opus-5-5; override with ANTHROPIC_MODEL)
+```
+
+If both are set, Anthropic is used. The worker refuses to start with neither.
+
+A full demo makes two short LLM calls and costs a few cents. For a throwaway
+test, create a key with a **short expiry** and only the permission to call
+models, and **delete it** afterwards (then `unset` the variable).
+
 Keys are only read from environment variables. Nothing secret is stored in
 this repo.
 
@@ -194,12 +226,12 @@ this repo.
 
 You'll use **four terminal tabs**:
 
-| Tab | Runs | Needs Meko env vars? |
+| Tab | Runs | Needs keys? |
 |---|---|---|
 | 1. Server | `temporal server start-dev` | No |
-| 2. Worker | `python incident_worker.py` | **Yes** |
+| 2. Worker | `python incident_worker.py` | **Yes**: `MEKO_API_KEY`, `MEKO_DATAPACK_ID`, and an LLM key |
 | 3. Starter | `python start_incident.py ...` | No |
-| 4. Approver | `python approve.py ...`, `python meko_memories.py` | Only for `meko_memories.py` |
+| 4. Approver | `python approve.py ...`, `python meko_memories.py` | Meko keys, only for `meko_memories.py` |
 
 ### 7.1 Stage 0 (optional): hello world and your first crash
 
@@ -218,13 +250,13 @@ starter tab still gets its result. The workflow was never lost.
 
 Go back up with `cd ..` before continuing.
 
-### 7.2 Act 1: the first alert (empty memory)
+### 7.2 Act 1: the first alert (empty memory), with a crash
 
 **Tab 2, start the worker:**
 
 ```bash
 python incident_worker.py
-# Incident worker started. Waiting for alerts... (Ctrl+C to stop)
+# Incident worker started (LLM: openai). Waiting for alerts... (Ctrl+C to stop)
 ```
 
 **Tab 3, raise an alert:**
@@ -233,12 +265,14 @@ python incident_worker.py
 python start_incident.py INC-1
 ```
 
-**Tab 2 shows** steps 0–2, then goes quiet:
+**Tab 2 shows** steps 0–2, then goes quiet. Meko is empty, so the LLM works it
+out from scratch (its wording will differ from run to run):
 
 ```
 [step 0] open_conversation: conversation <id>
 [step 1] recall_context: Meko found nothing
-[step 2] diagnose: thinking about 'p99 latency above 2s'
+[step 2] diagnose: asking the LLM (openai) about 'p99 latency above 2s'
+[step 2] diagnose: NEW: database query performance degradation; optimize slow queries and evaluate indexing.
 ```
 
 The workflow is now **waiting for approval**. Tab 3 is waiting too.
@@ -247,57 +281,14 @@ The workflow is now **waiting for approval**. Tab 3 is waiting too.
 
 ```bash
 python approve.py INC-1 status
-# Status: step 3: WAITING FOR APPROVAL of '(fake) Redis connection pool exhausted; raise the pool size'
-```
-
-**Tab 4, approve (a Temporal signal):**
-
-```bash
-python approve.py INC-1 approve
-```
-
-**Tab 2 shows** steps 4–6:
-
-```
-[step 4] apply_fix: done
-[step 5] save_conversation: saved
-[step 6] save_lesson: remembering: Incident INC-1 on checkout-api ... was caused by: Redis connection pool exhausted; raise the pool size. That fix resolved it.
-[step 6] save_lesson: saved
-```
-
-**Tab 3 prints** `Result: INC-1 resolved by <you>: ...`.
-
-### 7.3 Act 2: the same problem again, with a crash
-
-Wait about a minute, so Meko finishes processing the new memory.
-
-**Tab 3:**
-
-```bash
-python start_incident.py INC-2
-```
-
-**Tab 2 shows** that Meko remembered:
-
-```
-[step 1] recall_context: Meko found 3 item(s):
-           - Incident INC-1 on checkout-api ... Redis connection pool exhausted ...
-           - ...
-[step 2] diagnose: thinking about 'p99 latency above 2s'
-```
-
-**Tab 4:**
-
-```bash
-python approve.py INC-2 status
-# Status: step 3: WAITING FOR APPROVAL of '(fake) seen before, same as last time: Redis connection pool exhausted; raise the pool size'
+# Status: step 3: WAITING FOR APPROVAL of 'NEW: database query performance degradation; ...'
 ```
 
 **Now crash it.** In tab 2 press **Ctrl+C**. The worker is dead (a
-`KeyboardInterrupt` traceback is normal). In the Web UI, `incident-INC-2` is
+`KeyboardInterrupt` traceback is normal). In the Web UI, `incident-INC-1` is
 still **Running**.
 
-> While no worker is running, `approve.py INC-2 status` fails with
+> While no worker is running, `approve.py INC-1 status` fails with
 > `no poller seen for task queue recently, worker may be down`. That's expected:
 > a query needs a live worker to answer. The workflow itself is safe on the server.
 
@@ -307,8 +298,47 @@ still **Running**.
 python incident_worker.py
 ```
 
-Steps 0, 1 and 2 do **not** run again: no second Meko conversation, no second
-Meko search. Temporal already stored their results, including what Meko returned.
+Only the `Incident worker started` line prints. **No `[step 2]` line: the LLM is
+not called again**, so there is no second charge. Temporal already stored the
+results of steps 0–2, including the LLM's answer and what Meko returned.
+
+**Tab 4, approve (a Temporal signal):**
+
+```bash
+python approve.py INC-1 approve
+```
+
+**Tab 2 shows** steps 4–6. The answer was `NEW`, so step 6 saves the lesson:
+
+```
+[step 4] apply_fix: applying 'NEW: database query performance degradation; ...' (simulated, takes 10 seconds)
+[step 4] apply_fix: done
+[step 5] save_conversation: saved
+[step 6] save_lesson: remembering: Incident INC-1 on checkout-api (p99 latency above 2s) was caused by: database query performance degradation; optimize slow queries and evaluate indexing. That fix resolved it.
+[step 6] save_lesson: saved
+```
+
+**Tab 3 prints** `Result: INC-1 resolved by <you>: ...`.
+
+### 7.3 Act 2: the same problem again
+
+Wait about a minute, so Meko finishes processing the new memory.
+
+**Tab 3:**
+
+```bash
+python start_incident.py INC-2
+```
+
+**Tab 2 shows** that Meko remembered, and the LLM used it:
+
+```
+[step 1] recall_context: Meko found 3 item(s):
+           - Incident INC-1 on checkout-api (p99 latency above 2s) was caused by: database query performance degradation; ...
+           - ...
+[step 2] diagnose: asking the LLM (openai) about 'p99 latency above 2s'
+[step 2] diagnose: SEEN BEFORE: database query performance degradation; optimize slow queries and evaluate indexing.
+```
 
 **Tab 4, approve:**
 
@@ -316,9 +346,11 @@ Meko search. Temporal already stored their results, including what Meko returned
 python approve.py INC-2 approve
 ```
 
-**Tab 2 shows** steps 4–6. Step 6 sees that Meko already has this lesson:
+**Tab 2 shows** steps 4–6. The answer was `SEEN BEFORE`, so no duplicate lesson
+is saved:
 
 ```
+[step 5] save_conversation: saved
 [step 6] save_lesson: lesson already known, not saving again
 ```
 
@@ -358,9 +390,20 @@ safe to repeat:
 | `conversation_add_message` | a fixed `seed` (`<workflow ID>:turn-1`), so the message ID is the same on retry |
 | `memory_add` | Has no dedup key, and Meko does not merge near-duplicate memories. So step 6 checks what step 1 recalled and **skips saving** a lesson Meko already has. |
 
+**The LLM is called once per alert.** `diagnose` is an activity, so Temporal
+stores its answer when it finishes. A crash after that (for example during the
+approval wait) resumes with the stored answer instead of calling the LLM again.
+If the call itself fails (a timeout, a 5xx), Temporal retries the activity, up
+to 5 attempts.
+
+**The LLM answers in a fixed shape.** `llm.py` asks for one line starting with
+`NEW: ` or `SEEN BEFORE: `, and prefixes `NEW: ` if the model drifts from that,
+so later steps can rely on it. Step 6 uses the label to decide whether to save
+a lesson, rather than comparing the LLM's wording with what Meko recalled.
+
 **The workflow makes no network calls.** Temporal replays workflow code to
-rebuild its state, so it must be deterministic. All Meko calls live in
-activities. `incident.py` imports them inside
+rebuild its state, so it must be deterministic. All Meko and LLM calls live
+in activities. `incident.py` imports them inside
 `workflow.unsafe.imports_passed_through()` so the workflow sandbox doesn't
 re-check network libraries.
 
@@ -377,6 +420,9 @@ the same datapack.
 |---|---|
 | `MEKO_API_KEY is not set in this terminal` | `export` it in **this** tab. Environment variables are per tab. |
 | `MEKO_DATAPACK_ID is not set` | Run `python meko_check.py`, copy your `datapack_id`, and `export` it. |
+| `set OPENAI_API_KEY or ANTHROPIC_API_KEY in this terminal` | Set an LLM key in the worker's tab (see [6.4](#64-set-an-llm-key)). |
+| Step 2 fails with a model-not-found or 404 error | The default model isn't available to your key. Set `OPENAI_MODEL` (or `ANTHROPIC_MODEL`) to one it can use, and restart the worker. |
+| Step 2 fails with 401 / authentication | The key is wrong, expired or deleted. Create a new one and `export` it again. |
 | `no poller seen for task queue recently, worker may be down` | No worker is running. Start `python incident_worker.py`. |
 | Starter tab "hangs" | Normal: it waits until the workflow finishes, i.e. until you approve or reject. |
 | Second alert says `Meko found nothing` | Meko processes new memories asynchronously. Wait a minute and run another alert. |
@@ -385,11 +431,11 @@ the same datapack.
 
 ## 10. Limitations and next steps
 
-- **Step 2 uses a placeholder fix.** It always picks the same fix, and only
-  marks it *"seen before"* when Meko returned a matching lesson. The next step is
-  to call an LLM here, giving it what Meko returned in step 1, so it can choose
-  the fix itself. Because it is an activity, Temporal will store the LLM's answer,
-  and a crash won't trigger a second (paid) LLM call.
+- **One-line diagnosis.** The LLM sees only the alert text and what Meko
+  recalled; it has no metrics, logs or tools. Its answer is a suggestion for
+  the human approving it, and its wording varies between runs.
+- **Duplicate-lesson check relies on the LLM's label.** If the model calls a
+  repeat problem `NEW`, a second, similar lesson is saved.
 - **Step 4 is simulated.** The demo never changes a real system.
 - Runs against a **local** Temporal dev server. For production, point the client
   at a Temporal cluster or Temporal Cloud.

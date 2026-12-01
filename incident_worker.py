@@ -15,12 +15,15 @@ from activities import (
     save_lesson,
 )
 from incident import IncidentWorkflow
+import llm
 
 
 async def main() -> None:
     for var in ("MEKO_API_KEY", "MEKO_DATAPACK_ID"):
         if not os.environ.get(var):
             raise SystemExit(f"{var} is not set in this terminal (see README)")
+    if not llm.provider():
+        raise SystemExit("set OPENAI_API_KEY or ANTHROPIC_API_KEY in this terminal (see README)")
     client = await Client.connect("localhost:7233")
     worker = Worker(
         client,
@@ -31,7 +34,7 @@ async def main() -> None:
             apply_fix, save_conversation, save_lesson,
         ],
     )
-    print("Incident worker started. Waiting for alerts... (Ctrl+C to stop)")
+    print(f"Incident worker started (LLM: {llm.provider()}). Waiting for alerts... (Ctrl+C to stop)")
     await worker.run()
 
 

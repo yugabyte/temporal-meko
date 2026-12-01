@@ -1,12 +1,13 @@
-# The ACTIVITIES: the steps that do real work. Stage 3 makes the Meko steps real
-# (open, recall, save conversation, save lesson). diagnose is still fake until
-# stage 4, and apply_fix stays fake on purpose.
+# The ACTIVITIES: the steps that do real work. Meko holds the memory (open,
+# recall, save conversation, save lesson), an LLM diagnoses (llm.py), and
+# apply_fix stays simulated on purpose.
 import asyncio
 import os
 from dataclasses import dataclass
 
 from temporalio import activity
 
+import llm
 import meko
 
 # The Meko datapack this agent reads and writes (see README, "Set up Meko").
@@ -76,19 +77,17 @@ async def recall_context(alert: Alert, conversation_id: str) -> str:
 
 @activity.defn
 async def diagnose(alert: Alert, context: str) -> str:
-    # Still FAKE (stage 4 adds the LLM). It only changes its wording when Meko
-    # remembered something, so you can see recall working before the LLM exists.
-    print(f"[step 2] diagnose: thinking about '{alert.summary}'")
-    await asyncio.sleep(5)
-    fix = "Redis connection pool exhausted; raise the pool size"
-    if context != "no past incidents found":
-        return f"(fake) seen before, same as last time: {fix}"
-    return f"(fake) {fix}"
+    # The one LLM call. Temporal stores its answer once this activity finishes,
+    # so a crash later in the incident never calls the LLM again.
+    print(f"[step 2] diagnose: asking the LLM ({llm.provider()}) about '{alert.summary}'")
+    fix = await llm.diagnose(alert.service, alert.summary, context)
+    print(f"[step 2] diagnose: {fix}")
+    return fix
 
 
 @activity.defn
 async def apply_fix(alert: Alert, fix: str) -> str:
-    print(f"[step 4] apply_fix: applying '{fix}' (takes 10 seconds, crash me now!)")
+    print(f"[step 4] apply_fix: applying '{fix}' (simulated, takes 10 seconds)")
     await asyncio.sleep(10)
     print("[step 4] apply_fix: done")
     return "latency back to normal"
@@ -110,8 +109,8 @@ async def save_conversation(
 
 
 def _clean(fix: str) -> str:
-    """The fix without the display labels, e.g. 'Redis connection pool ...'."""
-    return fix.removeprefix("(fake) ").removeprefix("seen before, same as last time: ")
+    """The fix without the LLM's label, e.g. 'Redis connection pool ...'."""
+    return fix.removeprefix(llm.SEEN_BEFORE).removeprefix(llm.NEW)
 
 
 @activity.defn
@@ -119,8 +118,12 @@ async def save_lesson(alert: Alert, conversation_id: str, fix: str, context: str
     # Meko does not merge near-duplicate memories, so only save a lesson that
     # step 1 didn't already find. The conversation (step 5) still records
     # that this incident happened.
-    cause = _clean(fix)
-    if any("That fix resolved it" in line and cause in line for line in context.splitlines()):
+    cause = _clean(fix).rstrip(". ")
+    # The LLM says when a past incident matched; its wording varies, so trust
+    # that label rather than comparing text against what step 1 recalled.
+    if fix.startswith(llm.SEEN_BEFORE) or any(
+        "That fix resolved it" in line and cause in line for line in context.splitlines()
+    ):
         print("[step 6] save_lesson: lesson already known, not saving again")
         return
     lesson = (
