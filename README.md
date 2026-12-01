@@ -132,6 +132,7 @@ up duplicate lessons.
 .
 ├── README.md
 ├── requirements.txt
+├── docs/images/            # Screenshots used in this README
 ├── hello_world/            # Stage 0: the smallest possible Temporal example
 │   ├── hello.py            #   one workflow, one activity
 │   ├── worker.py           #   the worker
@@ -184,7 +185,14 @@ Run `source .venv/bin/activate` in **every** new terminal tab you use below.
 1. Log in to **https://cloud.mekodata.ai**.
 2. **Create a datapack**, e.g. `temporal-incident-agent`. Starting with an empty
    one makes the demo clearer: the first alert finds nothing.
-3. **Create an API key** under *Settings → API Keys*. Copy it; it is shown once.
+
+   ![A fresh, empty Meko datapack](docs/images/meko-datapack.png)
+
+3. **Create an API key** under *Settings → API Keys → Generate API key*. Copy it;
+   it is shown once.
+
+   ![Generating a Meko API key in Settings](docs/images/meko-api-key.png)
+
 4. In each terminal tab that runs Meko code, set:
 
    ```bash
@@ -366,6 +374,12 @@ You'll see the lesson saved by the agent, plus facts Meko extracted on its own
 from each alert's conversation (e.g. *"the user reported ALERT INC-1 affecting
 the checkout-api service..."*). You can also browse the datapack's
 conversations and memories in the Meko Cloud UI.
+
+Each alert is one conversation: the alert, then the agent's record of the
+LLM's diagnosis, who approved it, and the outcome. Meko also shows the memories
+it extracted from it.
+
+![An alert's conversation in Meko: the LLM's NEW diagnosis, approval and outcome](docs/images/meko-conversation.png)
 
 ### 7.5 Other paths to try
 
