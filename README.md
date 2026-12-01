@@ -171,7 +171,7 @@ show up there.
 ### 6.2 Python environment
 
 ```bash
-git clone <this repo> temporal-meko
+git clone https://github.com/yugabyte/temporal-meko-demo.git temporal-meko
 cd temporal-meko
 python3 -m venv .venv
 source .venv/bin/activate
@@ -453,3 +453,7 @@ the same datapack.
 - **Step 4 is simulated.** The demo never changes a real system.
 - Runs against a **local** Temporal dev server. For production, point the client
   at a Temporal cluster or Temporal Cloud.
+
+## License
+
+Apache 2.0. See [LICENSE](LICENSE).
