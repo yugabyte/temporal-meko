@@ -44,7 +44,7 @@ Think of a restaurant:
 | **Server** | The order board. It remembers every order and how far along it is. | `temporal server start-dev` |
 | **Workflow** | The recipe: which steps, in what order. Must be deterministic (no network calls). | `incident.py` |
 | **Activity** | One step that does real work (calls an API, a database, an LLM). Can fail and be retried. | `activities.py` |
-| **Worker** | The cook. Picks up orders from the board and runs the recipe. Replaceable: if one dies, another continues. | `incident_worker.py` |
+| **Worker** | The cook. Picks up orders from the board and runs the recipe. Replaceable: if one dies, another continues. | `incident_resolution_agent.py` |
 | **Starter / client** | The waiter. Puts a new order on the board. | `start_incident.py` |
 | **Signal** | A message sent *into* a running workflow ("approved!"). | `approve.py ... approve` |
 | **Query** | A question asked *of* a running workflow ("what are you doing?"). | `approve.py ... status` |
@@ -140,7 +140,7 @@ up duplicate lessons.
 ├── incident.py             # The incident WORKFLOW (steps in order, approval wait)
 ├── activities.py           # The ACTIVITIES (the steps that do real work, incl. Meko calls)
 ├── llm.py                  # Step 2's LLM call: OpenAI or Anthropic, picked by which key is set
-├── incident_worker.py      # Worker for the incident workflow
+├── incident_resolution_agent.py  # The agent: the worker that runs the incident workflow
 ├── start_incident.py       # Raise an alert:        python start_incident.py INC-1
 ├── approve.py              # Talk to a running one: python approve.py INC-1 status|approve|reject
 ├── meko.py                 # Tiny helper that calls Meko MCP tools
@@ -237,7 +237,7 @@ You'll use **four terminal tabs**:
 | Tab | Runs | Needs keys? |
 |---|---|---|
 | 1. Server | `temporal server start-dev` | No |
-| 2. Worker | `python incident_worker.py` | **Yes**: `MEKO_API_KEY`, `MEKO_DATAPACK_ID`, and an LLM key |
+| 2. Agent (worker) | `python incident_resolution_agent.py` | **Yes**: `MEKO_API_KEY`, `MEKO_DATAPACK_ID`, and an LLM key |
 | 3. Starter | `python start_incident.py ...` | No |
 | 4. Approver | `python approve.py ...`, `python meko_memories.py` | Meko keys, only for `meko_memories.py` |
 
@@ -260,11 +260,11 @@ Go back up with `cd ..` before continuing.
 
 ### 7.2 Act 1: the first alert (empty memory), with a crash
 
-**Tab 2, start the worker:**
+**Tab 2, start the agent:**
 
 ```bash
-python incident_worker.py
-# Incident worker started (LLM: openai). Waiting for alerts... (Ctrl+C to stop)
+python incident_resolution_agent.py
+# Incident resolution agent started (LLM: openai). Waiting for alerts... (Ctrl+C to stop)
 ```
 
 **Tab 3, raise an alert:**
@@ -303,10 +303,10 @@ still **Running**.
 **Restart the worker** in tab 2:
 
 ```bash
-python incident_worker.py
+python incident_resolution_agent.py
 ```
 
-Only the `Incident worker started` line prints. **No `[step 2]` line: the LLM is
+Only the `Incident resolution agent started` line prints. **No `[step 2]` line: the LLM is
 not called again**, so there is no second charge. Temporal already stored the
 results of steps 0–2, including the LLM's answer and what Meko returned.
 
@@ -437,7 +437,7 @@ the same datapack.
 | `set OPENAI_API_KEY or ANTHROPIC_API_KEY in this terminal` | Set an LLM key in the worker's tab (see [6.4](#64-set-an-llm-key)). |
 | Step 2 fails with a model-not-found or 404 error | The default model isn't available to your key. Set `OPENAI_MODEL` (or `ANTHROPIC_MODEL`) to one it can use, and restart the worker. |
 | Step 2 fails with 401 / authentication | The key is wrong, expired or deleted. Create a new one and `export` it again. |
-| `no poller seen for task queue recently, worker may be down` | No worker is running. Start `python incident_worker.py`. |
+| `no poller seen for task queue recently, worker may be down` | No worker is running. Start `python incident_resolution_agent.py`. |
 | Starter tab "hangs" | Normal: it waits until the workflow finishes, i.e. until you approve or reject. |
 | Second alert says `Meko found nothing` | Meko processes new memories asynchronously. Wait a minute and run another alert. |
 | Changed the code, but the old behavior still runs | Restart the worker. It only loads code at start. |
