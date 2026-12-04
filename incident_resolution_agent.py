@@ -1,4 +1,4 @@
-# The worker for the incident workflow: listens on "incident-queue".
+# The incident-resolution agent: the Temporal worker that runs the incident workflow on "incident-queue".
 # Needs MEKO_API_KEY and MEKO_DATAPACK_ID set in this terminal (the activities call Meko).
 import asyncio
 import os
@@ -34,7 +34,7 @@ async def main() -> None:
             apply_fix, save_conversation, save_lesson,
         ],
     )
-    print(f"Incident worker started (LLM: {llm.provider()}). Waiting for alerts... (Ctrl+C to stop)")
+    print(f"Incident resolution agent started (LLM: {llm.provider()}). Waiting for alerts... (Ctrl+C to stop)")
     await worker.run()
 
 
