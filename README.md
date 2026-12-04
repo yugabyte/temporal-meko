@@ -131,6 +131,7 @@ up duplicate lessons.
 ```
 .
 ├── README.md
+├── AGENTS.md               # For a coding agent running or changing this demo
 ├── requirements.txt
 ├── docs/images/            # Screenshots used in this README
 ├── hello_world/            # Stage 0: the smallest possible Temporal example
