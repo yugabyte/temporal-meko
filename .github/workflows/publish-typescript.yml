@@ -1,0 +1,68 @@
+name: Publish @yugabytedb/temporal-meko to npm
+
+# Pushing a tag ts-vX.Y.Z builds the package, runs its tests, and publishes it to
+# npm with provenance. The publish job runs in the "npm" environment, which needs
+# an approval before it starts.
+#
+# Auth: npm trusted publishing (OIDC), so no token is stored, once it is configured
+# for this repo and workflow on npmjs.com. A package must exist before trusted
+# publishing can be set up for it, so the very first release uses an NPM_TOKEN
+# secret on the "npm" environment, which can be deleted afterwards.
+on:
+  push:
+    tags: ["ts-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # npm never accepts the same version twice, so a tag that does not match the
+      # package version is stopped here.
+      - name: Check the tag matches package.json
+        run: |
+          tag="${GITHUB_REF_NAME#ts-v}"
+          version=$(node -p "require('./package.json').version")
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag ts-v$tag does not match package.json version $version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: packages/typescript/*.tgz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@yugabytedb/temporal-meko
+    permissions:
+      id-token: write  # trusted publishing and provenance
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install -g npm@^11.5.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - run: npm publish ./*.tgz --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

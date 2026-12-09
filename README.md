@@ -149,12 +149,14 @@ up duplicate lessons.
 ├── meko_memories.py        # List memories in your datapack (read-only)
 └── packages/
     ├── API.md              # The package API and release plan
-    └── python/             # temporal-meko: Meko memory for any Temporal worker
+    ├── python/             # temporal-meko on PyPI: Meko memory for any Temporal worker
+    └── typescript/         # @yugabytedb/temporal-meko on npm: the same for TypeScript workers
 ```
 
 The demo's Meko steps use [`temporal-meko`](https://pypi.org/project/temporal-meko/)
 from PyPI. Its source is `packages/python/`, and the demo is its end-to-end test. To add Meko memory to your
-own worker, see [its README](packages/python/README.md).
+own worker, see its README: [Python](packages/python/README.md) or
+[TypeScript](packages/typescript/README.md).
 
 ## 6. Setup
 

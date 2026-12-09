@@ -1,0 +1,35 @@
+name: TypeScript package tests
+
+# Builds @yugabytedb/temporal-meko and runs its tests on every PR and push to main
+# that touches it, on the Node versions it supports.
+on:
+  pull_request:
+    paths: ["packages/typescript/**", ".github/workflows/typescript-tests.yml"]
+  push:
+    branches: [main]
+    paths: ["packages/typescript/**", ".github/workflows/typescript-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22"]
+    defaults:
+      run:
+        working-directory: packages/typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: packages/typescript/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npm run build
+      - run: npm test

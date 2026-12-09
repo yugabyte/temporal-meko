@@ -60,3 +60,12 @@ The README's Troubleshooting table maps the common errors to their fixes, such a
 4. Check: `pip install temporal-meko==<version>` in a clean environment.
 
 PyPI never accepts the same version twice, so a bad release is fixed with a new version, not a re-upload.
+
+## Releasing @yugabytedb/temporal-meko (TypeScript)
+
+1. Bump `version` in `packages/typescript/package.json` in a PR (`npm version --no-git-tag-version <version>` in that folder), and merge it.
+2. Tag the merge commit and push: `git tag ts-v<version> && git push origin ts-v<version>`. The tag must equal the version, or the workflow stops.
+3. `.github/workflows/publish-typescript.yml` builds, tests and waits for approval in the `npm` environment, then runs `npm publish --provenance`.
+4. Check: `npm view @yugabytedb/temporal-meko version`, then install it in a clean project.
+
+After changing the package, run its tests: `cd packages/typescript && npm ci && npm test`. Temporal's TypeScript SDK needs Node 20.3 or newer.
