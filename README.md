@@ -139,15 +139,22 @@ up duplicate lessons.
 │   ├── worker.py           #   the worker
 │   └── start.py            #   the starter
 ├── incident.py             # The incident WORKFLOW (steps in order, approval wait)
-├── activities.py           # The ACTIVITIES (the steps that do real work, incl. Meko calls)
+├── activities.py           # The ACTIVITIES (the steps that do real work; Meko steps call temporal-meko)
 ├── llm.py                  # Step 2's LLM call: OpenAI or Anthropic, picked by which key is set
 ├── incident_resolution_agent.py  # The agent: the worker that runs the incident workflow
 ├── start_incident.py       # Raise an alert:        python start_incident.py INC-1
 ├── approve.py              # Talk to a running one: python approve.py INC-1 status|approve|reject
-├── meko.py                 # Tiny helper that calls Meko MCP tools
+├── meko.py                 # Tiny helper the two read-only scripts below use to call Meko
 ├── meko_check.py           # Check your Meko key works (lists datapacks, read-only)
-└── meko_memories.py        # List memories in your datapack (read-only)
+├── meko_memories.py        # List memories in your datapack (read-only)
+└── packages/
+    ├── API.md              # The package API and release plan
+    └── python/             # temporal-meko: Meko memory for any Temporal worker
 ```
+
+The demo's Meko steps use the `temporal-meko` package in `packages/python/`,
+so the demo is also that package's end-to-end test. To add Meko memory to your
+own worker, see [its README](packages/python/README.md).
 
 ## 6. Setup
 
