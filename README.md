@@ -183,7 +183,7 @@ Run `source .venv/bin/activate` in **every** new terminal tab you use below.
 
 ### 6.3 Set up Meko
 
-1. Log in to **https://cloud.mekodata.ai**.
+1. Sign up or log in at **https://cloud.mekodata.ai**. The free plan needs no credit card.
 2. **Create a datapack**, e.g. `temporal-incident-agent`. Starting with an empty
    one makes the demo clearer: the first alert finds nothing.
 

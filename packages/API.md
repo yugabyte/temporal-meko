@@ -13,6 +13,36 @@ worker = Worker(client, task_queue="agents", workflows=[MyAgent],
 
 Small on purpose: we maintain it on every Meko and Temporal release.
 
+## How a new user finds out they need a Meko account
+
+Someone who runs `pip install temporal-meko` never sees the demo README, so the
+package itself has to tell them, in two places.
+
+**1. The package page on PyPI and npm.** Both show the package README, which opens
+with "Before you start", ahead of any code:
+
+1. Create a free account at https://cloud.mekodata.ai (no credit card).
+2. Create a datapack and copy its ID.
+3. Generate an API key under *Settings → API Keys*, then
+   `export MEKO_API_KEY=<your key>`.
+
+The package metadata also carries a "Get an API key" link, which PyPI shows in the
+sidebar.
+
+**2. Errors that point the way**, for whoever skipped the README:
+
+| When | Where | Message |
+|---|---|---|
+| No key | `MekoPlugin(...)`, so the worker fails at start, before any workflow runs | `MEKO_API_KEY is not set. Create a free account at https://cloud.mekodata.ai, then generate a key under Settings → API Keys.` |
+| Key rejected (401) | any activity | `Meko rejected the API key. Generate a new one at https://cloud.mekodata.ai (Settings → API Keys).` |
+| Unknown datapack | any activity | `Datapack <id> was not found for this API key. Create one, or copy its ID, at https://cloud.mekodata.ai.` |
+
+The last two are raised as non-retryable errors, so a workflow fails once with the
+message instead of retrying an activity that cannot succeed.
+
+The Meko docs page and the Temporal integrations listing say the same once they
+exist.
+
 ## Configuration
 
 `MekoPlugin(datapack_id, agent_id, api_key=None, url="https://mcp.mekodata.ai/mcp")`
