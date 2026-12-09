@@ -172,7 +172,7 @@ show up there.
 ### 6.2 Python environment
 
 ```bash
-git clone https://github.com/yugabyte/temporal-meko-demo.git temporal-meko
+git clone https://github.com/yugabyte/temporal-meko.git
 cd temporal-meko
 python3 -m venv .venv
 source .venv/bin/activate
