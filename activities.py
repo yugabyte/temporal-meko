@@ -15,7 +15,8 @@ import llm
 
 # The Meko datapack this agent reads and writes (see README, "Set up Meko").
 DATAPACK_ID = os.environ.get("MEKO_DATAPACK_ID", "")
-# Every Meko read/write is tagged with this, so the demo's memories stay together.
+# Labels which agent wrote each Meko record. It doesn't filter recall, which searches
+# every agent under the same API key.
 AGENT_ID = "temporal-incident-agent"
 
 

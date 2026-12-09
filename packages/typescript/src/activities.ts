@@ -50,7 +50,7 @@ export interface MekoActivitiesOptions {
  */
 export function createMekoActivities({ call, datapackId, agentId }: MekoActivitiesOptions) {
   if (!datapackId) throw new Error('datapackId is required: copy it from https://cloud.mekodata.ai');
-  if (!agentId) throw new Error("agentId is required: it keeps this agent's memories separate");
+  if (!agentId) throw new Error('agentId is required: it records which agent wrote each memory and conversation');
 
   const scope = (conversationId?: string): Record<string, unknown> => ({
     datapack_id: datapackId,

@@ -44,8 +44,11 @@ worker = Worker(
 ```
 
 Pass the datapack ID from step 2 as `datapack_id`; the package does not read it from
-the environment. `agent_id` tags every read and write, so one agent's memories stay
-separate from other agents in the same datapack. The key is read from `MEKO_API_KEY` (or pass
+the environment. `agent_id` records which agent wrote each memory and conversation.
+It doesn't filter what `recall` returns: a recall searches every agent under the
+same API key. Memories are private to the user whose key wrote them, so workers that
+share a key and datapack share memories; to share a lesson with other members of the
+datapack, [promote it](https://docs.mekodata.ai/concepts/how-meko-learns/learnings/). The key is read from `MEKO_API_KEY` (or pass
 `api_key=`). It is never logged and never enters workflow history.
 
 ## Workflow: four calls
