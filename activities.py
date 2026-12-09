@@ -7,8 +7,11 @@ from dataclasses import dataclass
 
 from temporalio import activity
 
+from temporal_meko.activities import MekoActivities
+from temporal_meko.client import MekoClient, resolve_api_key
+from temporal_meko.types import AddTurnInput, OpenConversationInput, RecallInput, RememberInput
+
 import llm
-import meko
 
 # The Meko datapack this agent reads and writes (see README, "Set up Meko").
 DATAPACK_ID = os.environ.get("MEKO_DATAPACK_ID", "")
@@ -23,38 +26,27 @@ class Alert:
     summary: str   # e.g. "p99 latency above 2s"
 
 
-def _common(conversation_id: str) -> dict:
-    return {"datapack_id": DATAPACK_ID, "agent_id": AGENT_ID, "conversation_id": conversation_id}
+_meko: MekoActivities | None = None
 
 
-def _texts(found: object) -> list[str]:
-    """Pull the readable text out of a Meko search answer, whatever its shape."""
-    out: list[str] = []
-    if isinstance(found, dict):
-        for k, v in found.items():
-            if k in ("memory", "text", "content") and isinstance(v, str):
-                out.append(v)
-            else:
-                out.extend(_texts(v))
-    elif isinstance(found, list):
-        for v in found:
-            out.extend(_texts(v))
-    return out
+def meko() -> MekoActivities:
+    """The temporal-meko activities for this demo's datapack and agent. The Meko
+    steps below call them directly, so the steps keep their names and output."""
+    global _meko
+    if _meko is None:
+        client = MekoClient(resolve_api_key(None))
+        _meko = MekoActivities(client.call, DATAPACK_ID, AGENT_ID)
+    return _meko
 
 
 @activity.defn
 async def open_conversation(alert: Alert) -> str:
-    # session_id = the workflow ID, so a retry of this step reuses the same
-    # conversation instead of creating a second one.
-    session = activity.info().workflow_id
+    # temporal-meko keys the conversation to the workflow ID, so a retry of this
+    # step reuses the same conversation instead of creating a second one.
     print(f"[step 0] open_conversation: creating Meko conversation for {alert.id}")
-    created = await meko.call("conversation_create", {
-        "datapack_id": DATAPACK_ID, "agent_id": AGENT_ID,
-        "title": f"{alert.id}: {alert.service} {alert.summary}", "session_id": session,
-    })
-    conv_id = created.get("id") or created.get("conversation_id") if isinstance(created, dict) else None
-    if not conv_id:
-        raise RuntimeError(f"conversation_create gave no id: {created}")
+    conv_id = await meko().open_conversation(
+        OpenConversationInput(title=f"{alert.id}: {alert.service} {alert.summary}")
+    )
     print(f"[step 0] open_conversation: conversation {conv_id}")
     return conv_id
 
@@ -63,16 +55,15 @@ async def open_conversation(alert: Alert) -> str:
 async def recall_context(alert: Alert, conversation_id: str) -> str:
     query = f"{alert.service}: {alert.summary}. What caused it before and what fixed it?"
     print(f"[step 1] recall_context: asking Meko: {query}")
-    found = await meko.call("context_search", {**_common(conversation_id), "query": query})
-    # Meko searches several places, so the same text can come back twice.
-    texts = list(dict.fromkeys(_texts(found)))
-    if not texts:
+    # Duplicates removed: Meko searches several places, so one text can come back twice.
+    found = await meko().recall(RecallInput(query=query, conversation_id=conversation_id, limit=5))
+    if not found:
         print("[step 1] recall_context: Meko found nothing")
         return "no past incidents found"
-    print(f"[step 1] recall_context: Meko found {len(texts)} item(s):")
-    for t in texts[:5]:
+    print(f"[step 1] recall_context: Meko found {len(found)} item(s):")
+    for t in found:
         print(f"           - {t[:150]}")
-    return "\n".join(texts[:5])
+    return "\n".join(found)
 
 
 @activity.defn
@@ -98,13 +89,14 @@ async def save_conversation(
     alert: Alert, conversation_id: str, fix: str, outcome: str, approver: str
 ) -> None:
     print(f"[step 5] save_conversation: logging {alert.id} to Meko")
-    await meko.call("conversation_add_message", {
-        **_common(conversation_id),
-        "input": f"ALERT {alert.id} on {alert.service}: {alert.summary}",
-        "output": f"Diagnosis and fix: {fix}. Approved by {approver}. Outcome: {outcome}.",
-        # seed makes the message ID fixed, so a retry doesn't add it twice.
-        "seed": f"{activity.info().workflow_id}:turn-1",
-    })
+    await meko().add_turn(AddTurnInput(
+        conversation_id=conversation_id,
+        input=f"ALERT {alert.id} on {alert.service}: {alert.summary}",
+        output=f"Diagnosis and fix: {fix}. Approved by {approver}. Outcome: {outcome}.",
+        # A fixed seed, so a retry doesn't add the message twice. Kept as the
+        # demo's original value so earlier runs' messages stay deduplicated.
+        seed=f"{activity.info().workflow_id}:turn-1",
+    ))
     print("[step 5] save_conversation: saved")
 
 
@@ -131,5 +123,7 @@ async def save_lesson(alert: Alert, conversation_id: str, fix: str, context: str
         f"{cause}. That fix resolved it."
     )
     print(f"[step 6] save_lesson: remembering: {lesson}")
-    await meko.call("memory_add", {**_common(conversation_id), "text": lesson})
+    if not await meko().remember(RememberInput(text=lesson, conversation_id=conversation_id)):
+        print("[step 6] save_lesson: lesson already known, not saving again")
+        return
     print("[step 6] save_lesson: saved")

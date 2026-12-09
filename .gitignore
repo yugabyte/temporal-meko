@@ -4,3 +4,5 @@ __pycache__/
 # Never commit keys
 .env
 .env.*
+dist/
+.pytest_cache/
