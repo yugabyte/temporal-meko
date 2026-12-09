@@ -51,3 +51,12 @@ An incident ID becomes the workflow ID (`INC-1` runs as `incident-INC-1`), so an
 - `python meko_memories.py` lists what the datapack holds. It is read-only.
 
 The README's Troubleshooting table maps the common errors to their fixes, such as `no poller seen` and missing keys.
+
+## Releasing temporal-meko (Python)
+
+1. Bump `version` in `packages/python/pyproject.toml` in a PR, and merge it.
+2. Tag the merge commit and push: `git tag python-v<version> && git push origin python-v<version>`. The tag must equal the version, or the workflow stops.
+3. `.github/workflows/publish-python.yml` builds, tests and waits for approval in the `pypi` environment, then publishes through PyPI trusted publishing. No token is stored.
+4. Check: `pip install temporal-meko==<version>` in a clean environment.
+
+PyPI never accepts the same version twice, so a bad release is fixed with a new version, not a re-upload.

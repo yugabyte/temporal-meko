@@ -1,7 +1,6 @@
 """The errors a new user hits must say where to get an account or a key."""
 from __future__ import annotations
 
-import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -38,7 +37,6 @@ class _HTTPError(Exception):
         self.response = _Resp(code)
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason="BaseExceptionGroup is 3.11+")
 def test_status_is_found_inside_an_exception_group() -> None:
     group = BaseExceptionGroup("task group", [ValueError("x"), _HTTPError(401)])
     assert _status_of(group) == 401
