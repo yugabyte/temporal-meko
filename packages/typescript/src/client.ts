@@ -1,6 +1,7 @@
 // The Meko MCP client the activities use: one call per tool, and errors that say
 // what to do about them.
 import { ApplicationFailure } from '@temporalio/common';
+import { VERSION } from './version';
 
 export const DEFAULT_URL = 'https://mcp.mekodata.ai/mcp';
 export const SIGNUP_URL = 'https://cloud.mekodata.ai';
@@ -59,7 +60,7 @@ export class MekoClient {
       requestInit: { headers: { Authorization: `Bearer ${this.apiKey}` } },
       fetch: noting,
     });
-    const client = new Client({ name: 'temporal-meko', version: '0.1.0' });
+    const client = new Client({ name: 'temporal-meko', version: VERSION });
     let result: { content?: unknown; isError?: boolean };
     try {
       await client.connect(transport);

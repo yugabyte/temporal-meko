@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "temporal-meko"
-version = "0.1.0"
-description = "Meko memory for Temporal workflows: one plugin, four retry-safe activities."
+version = "0.1.1"
+description = "Meko, the context engine for AI agents, for Temporal workflows: one plugin, four retry-safe activities."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 authors = [{ name = "Yugabyte" }]
-keywords = ["temporal", "meko", "memory", "ai-agents", "mcp"]
+keywords = ["temporal", "meko", "context-engine", "ai-agents", "memory", "mcp"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: OS Independent",

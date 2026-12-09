@@ -1,14 +1,15 @@
 {
   "name": "@yugabytedb/temporal-meko",
-  "version": "0.1.0",
-  "description": "Meko memory for Temporal workflows: one plugin, four retry-safe activities.",
+  "version": "0.1.1",
+  "description": "Meko, the context engine for AI agents, for Temporal workflows: one plugin, four retry-safe activities.",
   "license": "Apache-2.0",
   "author": "Yugabyte",
   "keywords": [
     "temporal",
     "meko",
-    "memory",
+    "context-engine",
     "ai-agents",
+    "memory",
     "mcp"
   ],
   "homepage": "https://github.com/yugabyte/temporal-meko/tree/main/packages/typescript",
