@@ -69,6 +69,17 @@ class MekoClient:
         from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {self._key}"})
+        # The MCP client turns an HTTP 401 into a generic JSON-RPC error and drops
+        # the status, so note it here to tell a rejected key from a transient failure.
+        refused: list[int] = []
+
+        async def note_refusal(response: Any) -> None:
+            if response.status_code in (401, 403):
+                refused.append(response.status_code)
+
+        hooks = dict(http.event_hooks)
+        hooks["response"] = [*hooks.get("response", []), note_refusal]
+        http.event_hooks = hooks
         try:
             async with http, streamable_http_client(self._url, http_client=http) as streams:
                 read, write = streams[0], streams[1]
@@ -76,7 +87,7 @@ class MekoClient:
                     await session.initialize()
                     result = await session.call_tool(tool, args)
         except Exception as err:  # noqa: BLE001 - mapped to an actionable error
-            if _status_of(err) in (401, 403):
+            if refused or _status_of(err) in (401, 403):
                 raise ApplicationError(REJECTED_KEY, type="MekoUnauthorized", non_retryable=True) from err
             raise
         text = "".join(getattr(c, "text", "") for c in getattr(result, "content", []) or [])
