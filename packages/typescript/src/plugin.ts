@@ -2,6 +2,7 @@
 import { SimplePlugin } from '@temporalio/plugin';
 import { createMekoActivities, type MekoActivities } from './activities';
 import { DEFAULT_URL, MekoClient, resolveApiKey } from './client';
+import { VERSION } from './version';
 
 export interface MekoPluginOptions {
   datapackId: string;
@@ -23,7 +24,7 @@ export class MekoPlugin extends SimplePlugin {
   constructor({ datapackId, agentId, apiKey, url = DEFAULT_URL }: MekoPluginOptions) {
     const client = new MekoClient(resolveApiKey(apiKey), url);
     const meko = createMekoActivities({ call: client.call, datapackId, agentId });
-    super({ name: 'temporal-meko', version: '0.1.0', activities: meko });
+    super({ name: 'temporal-meko', version: VERSION, activities: meko });
     this.meko = meko;
   }
 }

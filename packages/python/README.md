@@ -1,8 +1,13 @@
 # temporal-meko
 
-Memory for Temporal agents. Add one plugin to a worker, and your workflows can
-recall what earlier runs learned and save what this one learns, through
-[Meko](https://mekodata.ai), a context engine for AI agents.
+[Meko](https://mekodata.ai), the context engine for AI agents, for Temporal
+workflows. Temporal coordinates the work; Meko coordinates what the agent knows.
+Add one plugin to a worker, and your workflows start from the context earlier runs
+built up and add what this run learns: facts, conversations and lessons, in a
+datapack every worker can share.
+
+This package calls only Meko. It needs no OpenAI or Anthropic key: bring your own
+LLM, in your own activities.
 
 ## Before you start
 
@@ -38,8 +43,9 @@ worker = Worker(
 )
 ```
 
-`agent_id` tags every read and write, so one agent's memories stay separate from
-other agents in the same datapack. The key is read from `MEKO_API_KEY` (or pass
+Pass the datapack ID from step 2 as `datapack_id`; the package does not read it from
+the environment. `agent_id` tags every read and write, so one agent's memories stay
+separate from other agents in the same datapack. The key is read from `MEKO_API_KEY` (or pass
 `api_key=`). It is never logged and never enters workflow history.
 
 ## Workflow: four calls

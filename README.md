@@ -59,8 +59,9 @@ The key behavior:
 
 ## 2. What Meko is
 
-[Meko](https://mekodata.ai) is a **persistent memory layer for AI agents**. Agents
-talk to it over [MCP](https://modelcontextprotocol.io) (Model Context Protocol).
+[Meko](https://mekodata.ai) is the **context engine for AI agents**. It records an
+agent's execution (facts, full conversations and documents) and returns the relevant
+context when the agent asks. Agents talk to it over [MCP](https://modelcontextprotocol.io) (Model Context Protocol).
 
 - A **datapack** is an isolated workspace. Each has its own memories,
   conversations and knowledge base.
