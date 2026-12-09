@@ -152,8 +152,8 @@ up duplicate lessons.
     └── python/             # temporal-meko: Meko memory for any Temporal worker
 ```
 
-The demo's Meko steps use the `temporal-meko` package in `packages/python/`,
-so the demo is also that package's end-to-end test. To add Meko memory to your
+The demo's Meko steps use [`temporal-meko`](https://pypi.org/project/temporal-meko/)
+from PyPI. Its source is `packages/python/`, and the demo is its end-to-end test. To add Meko memory to your
 own worker, see [its README](packages/python/README.md).
 
 ## 6. Setup
