@@ -51,7 +51,7 @@ class MekoActivities:
         if not datapack_id:
             raise ValueError("datapack_id is required: copy it from https://cloud.mekodata.ai")
         if not agent_id:
-            raise ValueError("agent_id is required: it keeps this agent's memories separate")
+            raise ValueError("agent_id is required: it records which agent wrote each memory and conversation")
         self._call = call
         self.datapack_id = datapack_id
         self.agent_id = agent_id

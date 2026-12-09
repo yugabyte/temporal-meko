@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "temporal-meko"
-version = "0.1.1"
+version = "0.1.2"
 description = "Meko, the context engine for AI agents, for Temporal workflows: one plugin, four retry-safe activities."
 readme = "README.md"
 license = "Apache-2.0"

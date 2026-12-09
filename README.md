@@ -436,8 +436,8 @@ re-check network libraries.
 `datapack_list`. The read-only helper scripts pass a fixed one.
 
 **`agent_id`.** All reads and writes use `agent_id = "temporal-incident-agent"`,
-so this agent's memories stay together and separate from other agents using
-the same datapack.
+which records which agent wrote each memory and conversation. It doesn't filter
+recall: a search returns memories from every agent under the same API key.
 
 ## 9. Troubleshooting
 

@@ -49,8 +49,8 @@ exist.
 
 - `api_key` defaults to `MEKO_API_KEY` from the worker's environment. It is never
   logged, and never passed through workflow history.
-- `agent_id` tags every read and write, so one agent's memories stay separate from
-  others in the same datapack.
+- `agent_id` records which agent wrote each memory and conversation. It doesn't
+  filter what `recall` returns: a recall searches every agent under the same API key.
 - The plugin registers the activities below on the worker. Settings live on the
   plugin instance, not in globals, so two workers in one process can use two
   datapacks.
