@@ -39,7 +39,7 @@ An incident ID becomes the workflow ID (`INC-1` runs as `incident-INC-1`), so an
   - `conversation_add_message` keeps a fixed `seed`
   - `memory_add` stays behind the "already known" check in `save_lesson`, because Meko doesn't merge near-duplicate memories
 - **Keep `agent_id = "temporal-incident-agent"`** unless the user asks to change it. It keeps this agent's memories separate from other agents in the same datapack.
-- **Meko calls go through `temporal-meko`** (`packages/python/`). After changing it, run its tests: `cd packages/python && python -m pip install -e '.[test]' && python -m pytest`.
+- **Meko calls go through `temporal-meko`** (`packages/python/`). The demo installs the released version from PyPI (`requirements.txt`). After changing the package, run its tests (`cd packages/python && python -m pip install -e '.[test]' && python -m pytest`), and to run the demo on your change, `pip install -e packages/python` in the demo's virtualenv.
 - **Restart the agent after changing code.** It loads code only at start.
 - **Finish or terminate running alerts before changing `incident.py`.** Temporal replays a running workflow against its old history, and a changed step order breaks that replay.
 
